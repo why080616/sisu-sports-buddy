@@ -1,0 +1,22 @@
+{
+  "name": "sisu-sports-buddy-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SISU Sports Buddy 后端服务：Express + SQLite",
+  "main": "src/app.js",
+  "scripts": {
+    "dev": "node --watch src/app.js",
+    "start": "node src/app.js",
+    "init-db": "node scripts/init-db.js",
+    "seed": "node scripts/seed.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.8.1",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

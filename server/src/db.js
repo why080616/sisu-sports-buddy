@@ -1,0 +1,74 @@
+import Database from 'better-sqlite3'
+import { config } from './config.js'
+
+const db = new Database(config.dbPath)
+
+// 提升并发读写体验
+db.pragma('journal_mode = WAL')
+db.pragma('foreign_keys = ON')
+
+// 初始化数据库表结构（幂等）
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    gender TEXT NOT NULL CHECK (gender IN ('男', '女')),
+    college TEXT NOT NULL,
+    sports TEXT NOT NULL DEFAULT '[]',
+    nickname TEXT,
+    contact TEXT,
+    reputation INTEGER NOT NULL DEFAULT 100,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS invites (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    creator_id INTEGER NOT NULL REFERENCES users(id),
+    sport TEXT NOT NULL,
+    location TEXT NOT NULL,
+    scheduled_at TEXT NOT NULL,
+    total_slots INTEGER NOT NULL CHECK (total_slots >= 2),
+    note TEXT,
+    status TEXT NOT NULL DEFAULT 'recruiting',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS participants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invite_id INTEGER NOT NULL REFERENCES invites(id),
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    role TEXT NOT NULL CHECK (role IN ('creator', 'member')),
+    joined_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'quit', 'cancelled')),
+    quit_at TEXT,
+    UNIQUE (invite_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS credit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    delta INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    invite_id INTEGER REFERENCES invites(id),
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invite_id INTEGER NOT NULL REFERENCES invites(id),
+    reporter_id INTEGER NOT NULL REFERENCES users(id),
+    reported_id INTEGER NOT NULL REFERENCES users(id),
+    reason TEXT NOT NULL DEFAULT '失约举报',
+    created_at TEXT NOT NULL,
+    UNIQUE (invite_id, reporter_id),
+    UNIQUE (invite_id, reported_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_invites_status_time ON invites(status, scheduled_at);
+  CREATE INDEX IF NOT EXISTS idx_participants_invite ON participants(invite_id, status);
+  CREATE INDEX IF NOT EXISTS idx_participants_user ON participants(user_id, status);
+  CREATE INDEX IF NOT EXISTS idx_credit_logs_user ON credit_logs(user_id, created_at);
+`)
+
+export default db

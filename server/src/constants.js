@@ -1,0 +1,39 @@
+// 场地选项：与用户「喜好运动类型」多选选项完全一致
+export const SPORT_LOCATIONS = [
+  '上外足球场',
+  '室外篮球场',
+  '棒球场',
+  '排球场',
+  '匹克球场',
+  '沙滩排球场',
+  '乒乓球场',
+  '师活篮球场',
+  '旱地冰球场',
+  '羽毛球场',
+  '网球场'
+]
+
+// 由约定地点推导展示用的运动项目
+export const LOCATION_SPORT_MAP = {
+  上外足球场: '足球',
+  室外篮球场: '篮球',
+  棒球场: '棒球',
+  排球场: '排球',
+  匹克球场: '匹克球',
+  沙滩排球场: '沙滩排球',
+  乒乓球场: '乒乓球',
+  师活篮球场: '篮球',
+  旱地冰球场: '旱地冰球',
+  羽毛球场: '羽毛球',
+  网球场: '网球'
+}
+
+// 供筛选使用的运动项目（去重）
+export const SPORT_NAMES = [...new Set(Object.values(LOCATION_SPORT_MAP))]
+
+export const GENDERS = ['男', '女']
+
+export const PUBLISH_THRESHOLD = 90
+export const JOIN_THRESHOLD = 85
+
+export const REPORT_PENALTY = 10
