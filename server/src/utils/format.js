@@ -1,5 +1,5 @@
 import db from '../db.js'
-import { REPUTATION_MAX, SPORT_LOCATIONS } from '../constants.js'
+import { MAX_CHECKIN_ATTEMPTS, REPUTATION_MAX, REPORT_DELAY_MINUTES, SPORT_LOCATIONS } from '../constants.js'
 
 // 学号脱敏：保留前 4 位与后 2 位
 export function maskStudentId(studentId) {
@@ -87,7 +87,8 @@ export function serializeParticipant(participant, canSeeContact) {
     participantStatus: participant.status,
     joinedAt: participant.joined_at,
     quitAt: participant.quit_at || null,
-    checkedIn: Boolean(participant.checked_in)
+    checkedIn: Boolean(participant.checked_in),
+    checkinAttempts: participant.checkin_attempts || 0
     // 注意：pass_code / creator_code 永不出现在参与者列表中，他人不可见
   }
 }
@@ -121,9 +122,13 @@ export function serializeInvite(invite, viewerId = null, { withParticipants = fa
     createdAt: invite.created_at,
     creator: serializeUser(creator, { includeContact: canSeeContact }),
     checkinOpen: invite.status !== 'cancelled' && new Date(invite.scheduled_at).getTime() <= Date.now(),
+    reportOpen: invite.status !== 'cancelled' &&
+      Date.now() >= new Date(invite.scheduled_at).getTime() + REPORT_DELAY_MINUTES * 60 * 1000,
     myRole: viewerParticipant?.role || null,
     myPassCode: myPassCode ?? null,
-    myCheckedIn: Boolean(viewerParticipant?.checked_in)
+    myCheckedIn: Boolean(viewerParticipant?.checked_in),
+    myCheckinAttempts: viewerParticipant?.checkin_attempts || 0,
+    maxCheckinAttempts: MAX_CHECKIN_ATTEMPTS
   }
 
   if (withParticipants) {

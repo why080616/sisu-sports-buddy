@@ -41,6 +41,12 @@ export const REPUTATION_MAX = 100
 
 export const REPORT_PENALTY = 10
 
+// 举报需在约定时间开始 20 分钟后才可发起
+export const REPORT_DELAY_MINUTES = 20
+
+// 口令打卡：每人每场最多 3 次输入机会
+export const MAX_CHECKIN_ATTEMPTS = 3
+
 // 信誉分恢复奖励
 export const COMPLETE_CREATOR_REWARD = 2   // 发布的邀约成功完成，发布者 +2
 export const COMPLETE_MEMBER_REWARD = 1    // 参与的邀约成功完成，参与者 +1

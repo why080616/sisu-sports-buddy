@@ -35,8 +35,12 @@ const canJoin = computed(() => store.isLoggedIn && store.canJoin &&
 const canQuit = computed(() => !isCreator.value && myParticipation.value?.participantStatus === 'active' &&
   props.invite?.status !== 'cancelled')
 const canCancel = computed(() => isCreator.value && !['ended', 'cancelled'].includes(props.invite?.status))
-const canReport = computed(() => store.isLoggedIn && props.invite?.checkinOpen && isParticipant.value)
-const canCheckin = computed(() => canReport.value && !props.invite?.myCheckedIn)
+// 举报需约定时间开始 20 分钟后；打卡在约定时间到达即可
+const canReport = computed(() => store.isLoggedIn && props.invite?.reportOpen && isParticipant.value)
+const canCheckin = computed(() => store.isLoggedIn && props.invite?.checkinOpen && isParticipant.value &&
+  !props.invite?.myCheckedIn && remainingAttempts.value > 0)
+const remainingAttempts = computed(() => Math.max(0,
+  (props.invite?.maxCheckinAttempts ?? 3) - (props.invite?.myCheckinAttempts ?? 0)))
 
 function validCode(value, label) {
   if (!Number.isInteger(value) || value < 0 || value > 99) {
@@ -81,6 +85,8 @@ async function submitCheckin() {
     emit('changed')
   } catch (error) {
     ElMessage.error(error.message)
+    // 输错也会消耗次数，刷新详情以更新剩余输入机会
+    emit('changed')
   } finally {
     checking.value = false
   }
@@ -170,16 +176,21 @@ async function reportUser(participant) {
         <div v-if="canCheckin" class="checkin-box">
           <label>到场口令打卡</label>
           <p class="hint">{{ isCreator ? '请输入任意一位报名者的口令，正确即视为你已完成打卡。' : '请输入发布者的口令，正确即视为你已完成打卡。' }}</p>
+          <p class="attempt-hint">剩余输入机会：{{ remainingAttempts }} / {{ invite.maxCheckinAttempts ?? 3 }}（输错计次，用完则本次约局不能再输入）</p>
           <div class="inline-form">
             <el-input-number v-model="checkinForm.code" :min="0" :max="99" :step="1" controls-position="right" />
             <el-button type="primary" :loading="checking" @click="submitCheckin">提交打卡</el-button>
           </div>
         </div>
         <div v-else-if="isParticipant && invite.checkinOpen" class="checkin-done">
-          {{ invite.myCheckedIn ? '✓ 你已完成口令打卡' : '○ 你还未完成口令打卡，可被同约者举报' }}
+          {{ invite.myCheckedIn
+            ? '✓ 你已完成口令打卡'
+            : remainingAttempts === 0
+              ? '✕ 本次口令输入机会已用完，不能再输入；到场情况可由同约者在开始 20 分钟后举报'
+              : '○ 你还未完成口令打卡，开始 20 分钟后可被同约者举报' }}
         </div>
 
-        <p class="hint">放弃越临近约定时间，扣除信誉分越多；未输入或输错口令视为未打卡，可被举报扣 10 分。</p>
+        <p class="hint">放弃越临近约定时间，扣除信誉分越多；未输入或输错口令视为未打卡，开始 20 分钟后可被举报扣 10 分。口令输入最多 {{ invite.maxCheckinAttempts ?? 3 }} 次，用完不可再输入。</p>
       </div>
 
       <div class="participants">
@@ -346,6 +357,13 @@ async function reportUser(participant) {
   margin-top: 4px;
   font-size: 11px;
   color: var(--text-muted);
+}
+
+.attempt-hint {
+  margin: 6px 0 8px;
+  font-size: 12px;
+  color: var(--sisu-blue);
+  font-weight: 600;
 }
 
 .checkin-done {

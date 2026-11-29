@@ -3,7 +3,9 @@ import db from '../db.js'
 import {
   JOIN_THRESHOLD,
   LOCATION_SPORT_MAP,
+  MAX_CHECKIN_ATTEMPTS,
   PUBLISH_THRESHOLD,
+  REPORT_DELAY_MINUTES,
   REPORT_PENALTY,
   SPORT_LOCATIONS,
   SPORT_NAMES
@@ -218,33 +220,45 @@ router.post('/:id/passcode', requireAuth, asyncHandler(async (req, res) => {
 // 到时口令打卡：报名者输入发布者口令；发布者输入任一报名者口令
 router.post('/:id/checkin', requireAuth, asyncHandler(async (req, res) => {
   const code = parseCode(req.body?.code, '打卡口令')
-  const result = db.transaction(() => {
-    const invite = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id)
-    if (!invite) fail(404, '邀约不存在')
-    if (invite.status === 'cancelled') fail(400, '已取消的邀约无需打卡')
-    if (new Date(invite.scheduled_at).getTime() > Date.now()) fail(400, '约定时间到达后才可进行口令打卡')
+  const invite = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id)
+  if (!invite) fail(404, '邀约不存在')
+  if (invite.status === 'cancelled') fail(400, '已取消的邀约无需打卡')
+  if (new Date(invite.scheduled_at).getTime() > Date.now()) fail(400, '约定时间到达后才可进行口令打卡')
 
-    const participant = db.prepare('SELECT * FROM participants WHERE invite_id = ? AND user_id = ?')
-      .get(invite.id, req.user.id)
-    if (!participant || participant.status !== 'active') fail(403, '你不是该邀约的参与用户')
-    if (participant.checked_in) return { already: true }
+  const participant = db.prepare('SELECT * FROM participants WHERE invite_id = ? AND user_id = ?')
+    .get(invite.id, req.user.id)
+  if (!participant || participant.status !== 'active') fail(403, '你不是该邀约的参与用户')
+  if (participant.checked_in) return sendSuccess(res, { already: true }, '你已完成口令打卡')
 
-    let valid = false
-    if (participant.role === 'creator') {
-      valid = Boolean(db.prepare(`
-        SELECT 1 FROM participants
-        WHERE invite_id = ? AND status = 'active' AND role = 'member' AND pass_code = ? LIMIT 1
-      `).get(invite.id, code))
-    } else {
-      valid = invite.creator_code === code
+  const used = participant.checkin_attempts || 0
+  if (used >= MAX_CHECKIN_ATTEMPTS) {
+    fail(400, `本次口令输入已达 ${MAX_CHECKIN_ATTEMPTS} 次上限，不能再输入本次口令`)
+  }
+
+  let valid = false
+  if (participant.role === 'creator') {
+    valid = Boolean(db.prepare(`
+      SELECT 1 FROM participants
+      WHERE invite_id = ? AND status = 'active' AND role = 'member' AND pass_code = ? LIMIT 1
+    `).get(invite.id, code))
+  } else {
+    valid = invite.creator_code === code
+  }
+
+  if (!valid) {
+    // 输错立即计次并落库（不放在事务里，避免抛错回滚导致次数丢失）
+    db.prepare('UPDATE participants SET checkin_attempts = checkin_attempts + 1 WHERE id = ?')
+      .run(participant.id)
+    const nextUsed = used + 1
+    if (nextUsed >= MAX_CHECKIN_ATTEMPTS) {
+      fail(400, `口令错误，本次口令输入已达 ${MAX_CHECKIN_ATTEMPTS} 次上限，不能再输入本次口令`)
     }
-    if (!valid) fail(400, '口令错误，请线下确认后再试；未完成打卡可被同约者举报')
+    fail(400, `口令错误，请线下确认后再试；你还有 ${MAX_CHECKIN_ATTEMPTS - nextUsed} 次机会`)
+  }
 
-    db.prepare('UPDATE participants SET checked_in = 1, checkin_at = ? WHERE id = ?')
-      .run(new Date().toISOString(), participant.id)
-    return { already: false }
-  })()
-  return sendSuccess(res, result, result.already ? '你已完成口令打卡' : '口令打卡成功')
+  db.prepare('UPDATE participants SET checked_in = 1, checkin_at = ? WHERE id = ?')
+    .run(new Date().toISOString(), participant.id)
+  return sendSuccess(res, { already: false }, '口令打卡成功')
 }))
 
 // 已报名用户主动放弃
@@ -309,7 +323,7 @@ router.post('/:id/cancel', requireAuth, asyncHandler(async (req, res) => {
   return sendSuccess(res, result, result.penalty ? `邀约已取消，扣除 ${result.penalty} 点信誉分` : '邀约已取消，未扣除信誉分')
 }))
 
-// 口令打卡举报：约定时间后，同邀约参与者可举报未完成口令打卡（未输入或输错）者
+// 口令打卡举报：约定时间开始 20 分钟后，同邀约参与者可举报未完成口令打卡（未输入或输错）者
 router.post('/:id/report', requireAuth, asyncHandler(async (req, res) => {
   const reportedId = Number(req.body?.reportedId)
   if (!Number.isInteger(reportedId)) fail(400, '请选择被举报用户')
@@ -318,7 +332,9 @@ router.post('/:id/report', requireAuth, asyncHandler(async (req, res) => {
     const invite = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id)
     if (!invite) fail(404, '邀约不存在')
     if (invite.status === 'cancelled') fail(400, '已取消的邀约不可举报')
-    if (new Date(invite.scheduled_at).getTime() > Date.now()) fail(400, '约定时间到达后才可发起举报')
+    if (Date.now() < new Date(invite.scheduled_at).getTime() + REPORT_DELAY_MINUTES * 60 * 1000) {
+      fail(400, `约定时间开始 ${REPORT_DELAY_MINUTES} 分钟后才可发起举报`)
+    }
     if (reportedId === req.user.id) fail(400, '不能举报自己')
 
     const all = getInviteParticipants(invite.id)

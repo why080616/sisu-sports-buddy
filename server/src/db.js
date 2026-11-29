@@ -47,6 +47,7 @@ db.exec(`
     quit_at TEXT,
     pass_code INTEGER,
     checked_in INTEGER NOT NULL DEFAULT 0,
+    checkin_attempts INTEGER NOT NULL DEFAULT 0,
     checkin_at TEXT,
     UNIQUE (invite_id, user_id)
   );
@@ -108,6 +109,7 @@ ensureColumn('invites', 'reward_settled', 'INTEGER NOT NULL DEFAULT 0')
 ensureColumn('invites', 'creator_code', 'INTEGER')
 ensureColumn('participants', 'pass_code', 'INTEGER')
 ensureColumn('participants', 'checked_in', 'INTEGER NOT NULL DEFAULT 0')
+ensureColumn('participants', 'checkin_attempts', 'INTEGER NOT NULL DEFAULT 0')
 ensureColumn('participants', 'checkin_at', 'TEXT')
 
 // 历史邀约没有口令机制，统一视为已打卡，避免旧数据无法结算奖励
