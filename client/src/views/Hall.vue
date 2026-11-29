@@ -1,14 +1,16 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import api from '../api/request'
 import { useUserStore } from '../store/user'
 import InviteCard from '../components/InviteCard.vue'
 import InviteDetailDrawer from '../components/InviteDetailDrawer.vue'
+import EmptySportArt from '../components/EmptySportArt.vue'
 import { LOCATIONS, SPORT_NAMES } from '../utils/constants'
 
 const router = useRouter()
+const route = useRoute()
 const store = useUserStore()
 const invites = ref([])
 const loading = ref(false)
@@ -72,6 +74,7 @@ function resetFilters() {
   filters.minSlots = 0
   filters.sort = 'time'
   dateRange.value = []
+  if (route.query.location) router.replace({ path: '/hall' })
   load()
 }
 
@@ -81,7 +84,13 @@ function onChanged() {
   store.refreshUser().catch(() => {})
 }
 
-onMounted(load)
+onMounted(() => {
+  const location = route.query.location
+  if (location && LOCATIONS.includes(location)) {
+    filters.locations = [location]
+  }
+  load()
+})
 </script>
 
 <template>
@@ -165,6 +174,7 @@ onMounted(load)
         </div>
 
         <div v-if="!loading && !invites.length" class="empty-panel blue-card">
+          <EmptySportArt :width="160" variant="rack" />
           <h3>没有找到符合条件的邀约</h3>
           <p>试试放宽筛选条件，或自己发起一场运动邀约。</p>
           <el-button type="primary" plain @click="resetFilters">清空筛选</el-button>
@@ -253,8 +263,11 @@ onMounted(load)
 
 .empty-panel {
   margin-top: 16px;
-  padding: 40px 20px;
+  padding: 36px 20px;
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .empty-panel h3 {

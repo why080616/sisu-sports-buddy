@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api/request'
 import { useUserStore } from '../store/user'
 import InviteDetailDrawer from '../components/InviteDetailDrawer.vue'
+import CreditBadge from '../components/CreditBadge.vue'
 import { LOCATIONS } from '../utils/constants'
 import { formatDateTime, formatFullDateTime, initials, participantStatusTag, statusTag } from '../utils/display'
 
@@ -138,7 +139,7 @@ onMounted(loadAll)
       </div>
       <div class="profile-score">
         <span>当前信誉分</span>
-        <strong>{{ store.reputation }}</strong>
+        <CreditBadge :score="store.reputation" :size="72" :stroke="6" show-label />
         <small>发布 ≥ 90 · 报名 ≥ 85</small>
       </div>
     </el-card>
@@ -326,21 +327,20 @@ onMounted(loadAll)
 }
 
 .profile-score {
-  text-align: right;
+  text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--border-color);
 }
 
 .profile-score span {
   font-size: 13px;
   color: var(--text-muted);
-}
-
-.profile-score strong {
-  font-size: 40px;
-  line-height: 1.1;
-  color: var(--sisu-blue);
 }
 
 .profile-score small {

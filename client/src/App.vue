@@ -1,13 +1,29 @@
 <script setup>
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from './store/user'
 import SisuBuilding from './components/SisuBuilding.vue'
 import BackToTop from './components/BackToTop.vue'
+import CreditBadge from './components/CreditBadge.vue'
 
 const route = useRoute()
 const router = useRouter()
 const store = useUserStore()
+const scrolled = ref(false)
+
+function onScroll() {
+  scrolled.value = window.scrollY > 40
+}
+
+onMounted(() => {
+  onScroll()
+  window.addEventListener('scroll', onScroll, { passive: true })
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', onScroll)
+})
 
 function handleLogout() {
   store.logout()
@@ -23,7 +39,7 @@ function handleLogout() {
   </div>
 
   <div class="app-shell">
-    <header class="site-header">
+    <header class="site-header" :class="{ 'is-scrolled': scrolled }">
       <div class="header-inner">
         <router-link to="/" class="brand">
           <span class="brand-mark">S</span>
@@ -42,9 +58,7 @@ function handleLogout() {
 
         <div class="header-actions">
           <template v-if="store.isLoggedIn">
-            <el-tag class="credit-tag" type="primary" effect="light" round>
-              信誉分 {{ store.reputation }}
-            </el-tag>
+            <CreditBadge class="credit-badge" :score="store.reputation" :size="30" />
             <span class="user-name">{{ store.user.displayName }}</span>
             <el-button size="small" plain @click="handleLogout">退出</el-button>
           </template>
@@ -114,6 +128,16 @@ function handleLogout() {
   background: rgba(255, 255, 255, 0.96);
   border-bottom: 1px solid var(--border-color);
   backdrop-filter: blur(10px);
+  transition: background 0.3s ease, box-shadow 0.3s ease, backdrop-filter 0.3s ease;
+}
+
+/* 滚动后更透的毛玻璃导航条 */
+.site-header.is-scrolled {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  box-shadow: 0 4px 20px rgba(0, 63, 125, 0.1);
+  border-bottom-color: rgba(0, 91, 172, 0.18);
 }
 
 .header-inner {
@@ -189,8 +213,8 @@ function handleLogout() {
   flex-shrink: 0;
 }
 
-.credit-tag {
-  font-weight: 600;
+.credit-badge {
+  flex-shrink: 0;
 }
 
 .user-name {
@@ -240,6 +264,11 @@ function handleLogout() {
     flex-wrap: wrap;
     padding: 10px 0;
     gap: 10px;
+  }
+
+  .header-actions {
+    flex-wrap: wrap;
+    justify-content: flex-end;
   }
 
   .nav-links {

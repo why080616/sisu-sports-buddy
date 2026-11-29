@@ -65,7 +65,12 @@ async function joinInvite() {
   joining.value = true
   try {
     const result = await api.post(`/invites/${props.invite.id}/join`, { passCode: joinForm.passCode })
-    ElMessage.success(result?.message || '报名成功，口令仅你可见')
+    ElMessage({
+      type: 'success',
+      message: result?.message || '报名成功，口令仅你可见',
+      customClass: 'sisu-success-flash',
+      duration: 2200
+    })
     joinForm.passCode = null
     emit('changed')
   } catch (error) {
