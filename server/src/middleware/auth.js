@@ -1,12 +1,32 @@
 import jwt from 'jsonwebtoken'
 import db from '../db.js'
-import { config } from '../config.js'
 import { fail } from '../utils/http.js'
 
 function extractToken(req) {
+  // 优先从 Cookie 读取：部分部署平台网关会覆盖 Authorization 头，
+  // 导致前端 JWT 无法透传，Cookie 不受影响。
+  const cookieHeader = req.headers.cookie || ''
+  const cookieMatch = cookieHeader.match(/(?:^|;\s*)sisu_token=([^;]+)/)
+  if (cookieMatch) {
+    try { return decodeURIComponent(cookieMatch[1]) } catch { return cookieMatch[1] }
+  }
+  // 兜底：标准 Authorization Bearer 头
   const header = req.headers.authorization || ''
   if (header.startsWith('Bearer ')) return header.slice(7).trim()
   return null
+}
+
+// 内置固定签名密钥：写死在代码里，绝不使用部署平台可能注入的多变环境变量。
+// token 自包含用户 id 与有效期，任何实例都能独立验证，无需共享数据库会话。
+const TOKEN_SECRET = 'sisu-sports-buddy-auth-secret-fixed-2026-v2'
+
+function userFromToken(token) {
+  try {
+    const payload = jwt.verify(token, TOKEN_SECRET)
+    return db.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub) || null
+  } catch {
+    return null
+  }
 }
 
 function verify(req, optional) {
@@ -15,16 +35,10 @@ function verify(req, optional) {
     if (optional) return null
     fail(401, '请先登录后再操作')
   }
-  let payload
-  try {
-    payload = jwt.verify(token, config.jwtSecret)
-  } catch {
-    fail(401, '登录状态已失效，请重新登录')
-  }
-  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(payload.sub)
+  const user = userFromToken(token)
   if (!user) {
     if (optional) return null
-    fail(401, '用户不存在，请重新登录')
+    fail(401, '登录状态已失效，请重新登录')
   }
   return user
 }
@@ -50,7 +64,8 @@ export function optionalAuth(req, _res, next) {
 }
 
 export function signToken(user) {
-  return jwt.sign({ sub: user.id, studentId: user.student_id }, config.jwtSecret, {
+  // 自包含 token：用代码内置固定密钥签名，任何实例均可独立验证
+  return jwt.sign({ sub: user.id, studentId: user.student_id }, TOKEN_SECRET, {
     expiresIn: '30d'
   })
 }
