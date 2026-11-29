@@ -9,14 +9,27 @@ import authRoutes from './routes/auth.js'
 import inviteRoutes from './routes/invites.js'
 import userRoutes from './routes/users.js'
 import { HttpError, sendSuccess } from './utils/http.js'
+import { runScheduledRewards, settleCompletedInvites } from './utils/rewards.js'
 
 const app = express()
 
 app.use(cors({ origin: config.clientOrigin, credentials: true }))
 app.use(express.json({ limit: '1mb' }))
 
+// 每次 API 请求惰性触发信誉分结算（节流 + 幂等），无需常驻定时任务
+app.use('/api', (_req, _res, next) => {
+  runScheduledRewards()
+  next()
+})
+
 app.get('/api/health', (_req, res) => {
   return sendSuccess(res, { status: 'ok', time: new Date().toISOString() })
+})
+
+// 手动触发结算（供调试/补偿；正常访问会自动结算）
+app.post('/api/rewards/settle', (_req, res) => {
+  const settled = settleCompletedInvites()
+  return sendSuccess(res, { settled }, `已结算 ${settled} 个已结束邀约`)
 })
 
 app.use('/api/auth', authRoutes)
