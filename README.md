@@ -138,7 +138,8 @@ sisu-sports-buddy/
 ├── server/                       # 后端 Express + SQLite
 │   ├── scripts/
 │   │   ├── init-db.js            # 数据库初始化脚本
-│   │   └── seed.js               # 演示数据脚本
+│   │   ├── seed.js               # 演示数据脚本
+│   │   └── users.js              # 用户列表 / 重置密码脚本
 │   ├── src/
 │   │   ├── middleware/auth.js    # JWT 鉴权
 │   │   ├── routes/               # 认证、邀约、用户路由
@@ -190,6 +191,15 @@ npm run dev
 - 后端健康检查：<http://localhost:3001/api/health>
 
 演示账号（执行 `npm run seed` 后可用）：`202110001`、`202110002`、`202110003`、`202110004`，密码统一为 `123456`。
+
+### 查看与重置用户
+
+密码使用 bcrypt 单向哈希存储，**无法查看明文**，只能查看资料或重置密码：
+
+```bash
+npm run users -w server                       # 列出所有注册用户（学号、昵称、学院、信誉分等）
+npm run users -w server -- reset 202110001 新密码  # 重置指定学号用户的密码
+```
 
 ### 单独启动
 
