@@ -3,7 +3,9 @@ import axios from 'axios'
 // 统一请求层：自动携带 Token、统一解包 data、统一错误提示文案
 const request = axios.create({
   baseURL: '/api',
-  timeout: 12000
+  timeout: 12000,
+  // 同源部署下携带 Cookie，兼容网关覆盖 Authorization 头的环境
+  withCredentials: true
 })
 
 request.interceptors.request.use((config) => {
