@@ -22,38 +22,46 @@ function isBeijingSunday(now = new Date()) {
 /**
  * 结算已成功完成的邀约奖励：
  * - 约定时间已过、且未被取消（status != 'cancelled'）的邀约视为「成功完成」
- * - 发布者 +2；每位未放弃且未被失约举报的参与者 +1
- * - 通过 invites.reward_settled 标记保证只结算一次
+ * - 发布者 +2；每位未放弃、完成口令打卡且未被举报的参与者 +1
+ * - 通过 invites.reward_settled 标记保证只结算一次；加分统一在 changeReputation 封顶 100
  */
 export function settleCompletedInvites(now = new Date()) {
   const nowIso = now.toISOString()
+  // 约定时间后预留 2 小时打卡/举报窗口，窗口结束后再结算奖励
+  const cutoff = new Date(now.getTime() - 2 * 60 * 60 * 1000).toISOString()
   const expired = db.prepare(`
     SELECT id, creator_id FROM invites
     WHERE reward_settled = 0 AND status != 'cancelled' AND scheduled_at < ?
-  `).all(nowIso)
+  `).all(cutoff)
   if (!expired.length) return 0
 
   const settle = db.transaction(() => {
     const markStmt = db.prepare('UPDATE invites SET reward_settled = 1 WHERE id = ?')
-    const reportedStmt = db.prepare('SELECT 1 FROM reports WHERE invite_id = ? AND reported_id = ?')
+    const reportedStmt = db.prepare('SELECT 1 FROM code_reports WHERE invite_id = ? AND reported_id = ?')
+    const legacyReportedStmt = db.prepare('SELECT 1 FROM reports WHERE invite_id = ? AND reported_id = ?')
+    const creatorStmt = db.prepare(`
+      SELECT 1 FROM participants WHERE invite_id = ? AND role = 'creator' AND status = 'active' AND checked_in = 1
+    `)
     const memberStmt = db.prepare(`
       SELECT user_id FROM participants
-      WHERE invite_id = ? AND role = 'member' AND status = 'active'
+      WHERE invite_id = ? AND role = 'member' AND status = 'active' AND checked_in = 1
     `)
 
     for (const invite of expired) {
-      // 发布者奖励
-      changeReputation(
-        invite.creator_id,
-        COMPLETE_CREATOR_REWARD,
-        `邀约 #${invite.id} 成功完成（发布奖励）`,
-        invite.id,
-        nowIso
-      )
-      // 参与者奖励：需实际参与到底，且未被失约举报
+      // 发布者奖励：需完成口令打卡
+      if (creatorStmt.get(invite.id)) {
+        changeReputation(
+          invite.creator_id,
+          COMPLETE_CREATOR_REWARD,
+          `邀约 #${invite.id} 成功完成（发布奖励）`,
+          invite.id,
+          nowIso
+        )
+      }
+      // 参与者奖励：需实际参与到底、完成口令打卡，且未被举报
       const members = memberStmt.all(invite.id)
       for (const member of members) {
-        if (reportedStmt.get(invite.id, member.user_id)) continue
+        if (reportedStmt.get(invite.id, member.user_id) || legacyReportedStmt.get(invite.id, member.user_id)) continue
         changeReputation(
           member.user_id,
           COMPLETE_MEMBER_REWARD,

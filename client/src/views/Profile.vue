@@ -1,9 +1,10 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import api from '../api/request'
 import { useUserStore } from '../store/user'
 import InviteDetailDrawer from '../components/InviteDetailDrawer.vue'
+import { LOCATIONS } from '../utils/constants'
 import { formatDateTime, formatFullDateTime, initials, participantStatusTag, statusTag } from '../utils/display'
 
 const store = useUserStore()
@@ -16,6 +17,36 @@ const activeTab = ref('published')
 const drawerVisible = ref(false)
 const detail = ref(null)
 const detailId = ref(null)
+const editVisible = ref(false)
+const savingProfile = ref(false)
+const editForm = reactive({ nickname: '', sports: [] })
+
+function openEdit() {
+  editForm.nickname = store.user?.nickname || ''
+  editForm.sports = [...(store.user?.sports || [])]
+  editVisible.value = true
+}
+
+async function saveProfile() {
+  if (!editForm.sports.length) {
+    ElMessage.warning('请至少保留一项常用场地')
+    return
+  }
+  savingProfile.value = true
+  try {
+    await api.patch('/users/me', {
+      nickname: editForm.nickname,
+      sports: editForm.sports
+    })
+    await store.refreshUser()
+    editVisible.value = false
+    ElMessage.success('资料已更新')
+  } catch (error) {
+    ElMessage.error(error.message)
+  } finally {
+    savingProfile.value = false
+  }
+}
 
 async function refreshDetail() {
   if (!detailId.value) return
@@ -100,9 +131,10 @@ onMounted(loadAll)
         <div>
           <h1>{{ store.user?.displayName }}</h1>
           <p>{{ store.user?.college }} · {{ store.user?.gender }} · 学号 {{ store.user?.studentId }}</p>
-          <p class="sports-line">喜好运动：{{ store.user?.sports?.join('、') || '未填写' }}</p>
+          <p class="sports-line">常用场地：{{ store.user?.sports?.join('、') || '未填写' }}</p>
           <p v-if="store.user?.contact" class="contact-line">联系方式：{{ store.user.contact }}</p>
         </div>
+        <el-button class="edit-profile-btn" plain @click="openEdit">编辑资料</el-button>
       </div>
       <div class="profile-score">
         <span>当前信誉分</span>
@@ -223,6 +255,23 @@ onMounted(loadAll)
     </el-card>
 
     <InviteDetailDrawer v-model="drawerVisible" :invite="detail" @changed="afterChange" />
+
+    <el-dialog v-model="editVisible" title="编辑个人资料" width="min(460px, 92%)">
+      <el-form label-position="top" @submit.prevent="saveProfile">
+        <el-form-item label="昵称">
+          <el-input v-model="editForm.nickname" maxlength="20" show-word-limit placeholder="留空则展示脱敏学号" />
+        </el-form-item>
+        <el-form-item label="常用场地（可多选）">
+          <el-select v-model="editForm.sports" multiple collapse-tags collapse-tags-tooltip placeholder="选择你常去的校内场地" class="full-width">
+            <el-option v-for="item in LOCATIONS" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editVisible = false">取消</el-button>
+        <el-button type="primary" :loading="savingProfile" @click="saveProfile">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -253,6 +302,15 @@ onMounted(loadAll)
   font-size: 28px;
   font-weight: 700;
   flex-shrink: 0;
+}
+
+.edit-profile-btn {
+  align-self: flex-start;
+  flex-shrink: 0;
+}
+
+.full-width {
+  width: 100%;
 }
 
 .profile-main h1 {

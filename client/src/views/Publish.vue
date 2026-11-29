@@ -14,7 +14,8 @@ const form = reactive({
   location: '',
   scheduledAt: '',
   totalSlots: 4,
-  note: ''
+  note: '',
+  creatorCode: null
 })
 
 const blockReason = computed(() => {
@@ -38,6 +39,18 @@ const rules = {
         return callback()
       },
       trigger: 'change'
+    }
+  ],
+  creatorCode: [
+    { required: true, message: '请设置发布者口令（0-99）', trigger: 'blur' },
+    {
+      validator: (_rule, value, callback) => {
+        if (!Number.isInteger(value) || value < 0 || value > 99) {
+          return callback(new Error('口令需为 0-99 的整数'))
+        }
+        return callback()
+      },
+      trigger: 'blur'
     }
   ],
   totalSlots: [
@@ -72,7 +85,8 @@ async function submit() {
       location: form.location,
       scheduledAt: form.scheduledAt,
       totalSlots: form.totalSlots,
-      note: form.note
+      note: form.note,
+      creatorCode: form.creatorCode
     })
     await store.refreshUser().catch(() => {})
     ElMessage.success(`邀约发布成功，编号 #${invitation.id}`)
@@ -129,6 +143,11 @@ async function submit() {
           <div class="field-hint">发布者自动计入 1 人，还需 {{ Math.max(0, form.totalSlots - 1) }} 人报名</div>
         </el-form-item>
 
+        <el-form-item label="发布者口令（0-99）" prop="creatorCode">
+          <el-input-number v-model="form.creatorCode" :min="0" :max="99" :step="1" controls-position="right" class="full-width" />
+          <div class="field-hint">口令用于到场后的打卡核验，线下告知报名者即可，平台不会向他人展示。</div>
+        </el-form-item>
+
         <el-form-item label="邀约备注（可选）">
           <el-input
             v-model="form.note"
@@ -152,6 +171,7 @@ async function submit() {
     <div class="publish-note blue-card">
       <h3>发布前请了解</h3>
       <p>邀约发布后进入大厅，状态为「招募中」。临近约定时间取消会扣除信誉分，发布者取消整场邀约时仅发布者扣分，已报名用户不受影响。</p>
+      <p>约定时间到达后需进行口令打卡：你输入任意一位报名者的口令，报名者输入你的口令。未输入或输错会被同约者举报并扣除 10 分；信誉分上限 100，达到上限后不再增加。</p>
     </div>
   </div>
 </template>
@@ -194,7 +214,7 @@ async function submit() {
 }
 
 .publish-note p {
-  margin: 0;
+  margin: 0 0 6px;
   font-size: 13px;
   line-height: 1.7;
   color: var(--text-muted);

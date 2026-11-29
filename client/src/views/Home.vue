@@ -4,7 +4,6 @@ import { useRouter } from 'vue-router'
 import api from '../api/request'
 import { useUserStore } from '../store/user'
 import InviteCard from '../components/InviteCard.vue'
-import SisuMascot from '../components/SisuMascot.vue'
 import SisuBuilding from '../components/SisuBuilding.vue'
 import { CREDIT_RULES, LOCATIONS } from '../utils/constants'
 
@@ -57,11 +56,9 @@ onMounted(load)
         </div>
         <div class="hero-art" aria-hidden="true">
           <div class="art-glow"></div>
+          <div class="art-outline"></div>
           <div class="building-wrap">
-            <SisuBuilding :width="430" />
-          </div>
-          <div class="mascot-wrap">
-            <SisuMascot :size="180" />
+            <SisuBuilding :width="470" />
           </div>
           <div class="floating-card card-one">足球 · 今晚 18:30<br><strong>还差 2 人</strong></div>
           <div class="floating-card card-two">羽毛球 · 明天 09:00<br><strong>信誉 100</strong></div>
@@ -108,7 +105,7 @@ onMounted(load)
         <div class="section-heading">
           <div>
             <h2>信誉分机制</h2>
-            <p>初始 100 分，无上限；低于阈值将自动封禁对应功能</p>
+            <p>初始 100 分，上限 100 分；低于阈值将自动封禁对应功能</p>
           </div>
         </div>
         <div class="rules-grid">
@@ -136,14 +133,28 @@ onMounted(load)
         </div>
       </section>
 
+      <section class="code-section">
+        <div class="section-heading">
+          <div>
+            <h2>口令打卡 · 诚信履约</h2>
+            <p>口令仅线下相互告知，平台不会向他人展示任何人的口令</p>
+          </div>
+        </div>
+        <div class="code-grid">
+          <div class="code-step blue-card"><span class="step-no">01</span><h3>发布设口令</h3><p>发布者创建邀约时设置 0-99 的口令，线下告知报名者。</p></div>
+          <div class="code-step blue-card"><span class="step-no">02</span><h3>报名设口令</h3><p>报名者加入时同样设置自己的 0-99 口令，仅自己可见。</p></div>
+          <div class="code-step blue-card"><span class="step-no">03</span><h3>到时打卡</h3><p>约定时间后，发布者输入任一报名者口令；报名者输入发布者口令。</p></div>
+          <div class="code-step blue-card"><span class="step-no">04</span><h3>未打卡可举报</h3><p>未输入或输错视为未打卡，同约者可对未打卡者发起举报并扣 10 分。</p></div>
+        </div>
+      </section>
+
       <section class="campus-band">
-        <div class="campus-building"><SisuBuilding :width="360" /></div>
+        <div class="campus-building"><SisuBuilding :width="380" /></div>
         <div class="campus-copy">
           <span class="campus-eyebrow">SISU · 上外松江</span>
           <h3>在图文信息中心旁，约一场球</h3>
-          <p>从绿茵足球场到室内羽毛球场，西索陪你在上外的每个运动瞬间。诚信履约，让每一次相约都不落空。</p>
+          <p>从绿茵足球场到室内羽毛球场，陪你在上外的每个运动瞬间。淡淡的钟楼轮廓下，诚信履约，让每一次相约都不落空。</p>
         </div>
-        <div class="campus-mascot"><SisuMascot :size="128" /></div>
       </section>
     </div>
   </div>
@@ -240,17 +251,15 @@ onMounted(load)
   opacity: 0.92;
 }
 
-.mascot-wrap {
+.art-outline {
   position: absolute;
   left: 50%;
-  bottom: -18px;
-  transform: translateX(-50%);
-  animation: mascot-float 3.6s ease-in-out infinite;
-}
-
-@keyframes mascot-float {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  50% { transform: translateX(-50%) translateY(-10px); }
+  top: 48%;
+  width: 440px;
+  height: 440px;
+  transform: translate(-50%, -50%);
+  border: 1px dashed rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
 }
 
 .floating-card {
@@ -273,7 +282,8 @@ onMounted(load)
 .card-two { left: 0; bottom: 30px; }
 
 .recommend-section,
-.rules-section {
+.rules-section,
+.code-section {
   margin-top: 44px;
 }
 
@@ -347,6 +357,51 @@ onMounted(load)
   font-weight: 700;
 }
 
+.code-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.code-step {
+  position: relative;
+  padding: 20px 18px 18px;
+  overflow: hidden;
+}
+
+.code-step::after {
+  content: '';
+  position: absolute;
+  right: -24px;
+  bottom: -36px;
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 163, 224, 0.14), rgba(255, 255, 255, 0));
+}
+
+.step-no {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--sisu-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.code-step h3 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  color: var(--sisu-blue-dark);
+}
+
+.code-step p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
 .campus-band {
   position: relative;
   margin-top: 44px;
@@ -355,7 +410,7 @@ onMounted(load)
   background: linear-gradient(120deg, #00478f 0%, var(--sisu-blue) 55%, #0b86d4 100%);
   color: #fff;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr;
   align-items: center;
   gap: 24px;
   overflow: hidden;
@@ -385,9 +440,10 @@ onMounted(load)
   color: rgba(255, 255, 255, 0.85);
 }
 
-.campus-mascot {
-  display: flex;
-  align-items: flex-end;
+@media (max-width: 1100px) {
+  .code-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 
 @media (max-width: 900px) {
@@ -424,8 +480,8 @@ onMounted(load)
     font-size: 19px;
   }
 
-  .campus-mascot {
-    order: -1;
+  .code-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

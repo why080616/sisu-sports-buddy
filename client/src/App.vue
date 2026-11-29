@@ -3,6 +3,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from './store/user'
 import SisuBuilding from './components/SisuBuilding.vue'
+import BackToTop from './components/BackToTop.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,6 +17,11 @@ function handleLogout() {
 </script>
 
 <template>
+  <div class="site-watermark" aria-hidden="true">
+    <div class="watermark-glow"></div>
+    <div class="watermark-building"><SisuBuilding :width="980" :light="false" /></div>
+  </div>
+
   <div class="app-shell">
     <header class="site-header">
       <div class="header-inner">
@@ -54,17 +60,48 @@ function handleLogout() {
     </main>
 
     <footer class="site-footer">
-      <div class="footer-building" aria-hidden="true"><SisuBuilding :width="300" /></div>
+      <div class="footer-building" aria-hidden="true"><SisuBuilding :width="340" :light="false" /></div>
       <div class="footer-inner">
         <span>SISU Sports Buddy · 上海外国语大学松江校区</span>
         <span class="footer-note">文明约球，诚信履约，共同维护校园运动社区</span>
       </div>
     </footer>
   </div>
+
+  <BackToTop />
 </template>
 
 <style scoped>
+/* 全站淡淡的图文信息中心水印：不拦截交互，只做背景氛围 */
+.site-watermark {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.watermark-glow {
+  position: absolute;
+  top: -180px;
+  right: -120px;
+  width: 620px;
+  height: 620px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0, 163, 224, 0.10) 0%, rgba(0, 91, 172, 0.03) 55%, rgba(255, 255, 255, 0) 72%);
+}
+
+.watermark-building {
+  position: absolute;
+  right: -120px;
+  top: 38vh;
+  opacity: 0.13;
+  transform: rotate(-1.5deg);
+}
+
 .app-shell {
+  position: relative;
+  z-index: 1;
   min-height: 100vh;
   display: flex;
   flex-direction: column;

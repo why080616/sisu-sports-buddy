@@ -36,6 +36,9 @@ export const GENDERS = ['男', '女']
 export const PUBLISH_THRESHOLD = 90
 export const JOIN_THRESHOLD = 85
 
+// 信誉分上限：达到 100 分后不再增加
+export const REPUTATION_MAX = 100
+
 export const REPORT_PENALTY = 10
 
 // 信誉分恢复奖励

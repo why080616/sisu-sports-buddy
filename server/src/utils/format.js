@@ -1,5 +1,5 @@
 import db from '../db.js'
-import { SPORT_LOCATIONS } from '../constants.js'
+import { REPUTATION_MAX, SPORT_LOCATIONS } from '../constants.js'
 
 // 学号脱敏：保留前 4 位与后 2 位
 export function maskStudentId(studentId) {
@@ -86,7 +86,9 @@ export function serializeParticipant(participant, canSeeContact) {
     role: participant.role,
     participantStatus: participant.status,
     joinedAt: participant.joined_at,
-    quitAt: participant.quit_at || null
+    quitAt: participant.quit_at || null,
+    checkedIn: Boolean(participant.checked_in)
+    // 注意：pass_code / creator_code 永不出现在参与者列表中，他人不可见
   }
 }
 
@@ -98,6 +100,13 @@ export function serializeInvite(invite, viewerId = null, { withParticipants = fa
     ? participants.some((item) => item.user_id === viewerId)
     : false
   const canSeeContact = viewerJoined || viewerId === invite.creator_id
+  const viewerParticipant = viewerId
+    ? participants.find((item) => item.user_id === viewerId)
+    : null
+  // 只在本人视角返回自己设置的口令：发布者是创建时的口令，报名者是加入时设置的口令
+  const myPassCode = viewerParticipant
+    ? (viewerParticipant.role === 'creator' ? invite.creator_code : viewerParticipant.pass_code)
+    : null
 
   const result = {
     id: invite.id,
@@ -110,7 +119,11 @@ export function serializeInvite(invite, viewerId = null, { withParticipants = fa
     note: invite.note || '',
     status: getInviteStatus(invite, activeCount),
     createdAt: invite.created_at,
-    creator: serializeUser(creator, { includeContact: canSeeContact })
+    creator: serializeUser(creator, { includeContact: canSeeContact }),
+    checkinOpen: invite.status !== 'cancelled' && new Date(invite.scheduled_at).getTime() <= Date.now(),
+    myRole: viewerParticipant?.role || null,
+    myPassCode: myPassCode ?? null,
+    myCheckedIn: Boolean(viewerParticipant?.checked_in)
   }
 
   if (withParticipants) {
@@ -131,15 +144,22 @@ export function calculateWithdrawPenalty(scheduledAt, now = Date.now()) {
   return 7
 }
 
-// 信誉分变动统一入口：更新分数并写入明细
+// 信誉分变动统一入口：更新分数并写入明细；加分封顶 100，不产生虚假明细
 export function changeReputation(userId, delta, reason, inviteId = null, now = new Date().toISOString()) {
-  if (!delta) {
-    return db.prepare('SELECT reputation FROM users WHERE id = ?').get(userId)?.reputation ?? 0
+  const current = db.prepare('SELECT reputation FROM users WHERE id = ?').get(userId)?.reputation ?? 0
+  if (!delta) return current
+
+  let applied = delta
+  // 仅对「加分」封顶；扣分必须正常执行
+  if (delta > 0) {
+    applied = Math.min(applied, REPUTATION_MAX - current)
+    if (applied <= 0) return current
   }
-  db.prepare('UPDATE users SET reputation = reputation + ? WHERE id = ?').run(delta, userId)
+
+  db.prepare('UPDATE users SET reputation = reputation + ? WHERE id = ?').run(applied, userId)
   db.prepare(`
     INSERT INTO credit_logs (user_id, delta, reason, invite_id, created_at)
     VALUES (?, ?, ?, ?, ?)
-  `).run(userId, delta, reason, inviteId, now)
-  return db.prepare('SELECT reputation FROM users WHERE id = ?').get(userId).reputation
+  `).run(userId, applied, reason, inviteId, now)
+  return current + applied
 }

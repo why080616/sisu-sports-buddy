@@ -33,6 +33,7 @@ db.exec(`
     note TEXT,
     status TEXT NOT NULL DEFAULT 'recruiting',
     reward_settled INTEGER NOT NULL DEFAULT 0,
+    creator_code INTEGER,
     created_at TEXT NOT NULL
   );
 
@@ -44,6 +45,9 @@ db.exec(`
     joined_at TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'quit', 'cancelled')),
     quit_at TEXT,
+    pass_code INTEGER,
+    checked_in INTEGER NOT NULL DEFAULT 0,
+    checkin_at TEXT,
     UNIQUE (invite_id, user_id)
   );
 
@@ -75,6 +79,17 @@ db.exec(`
     UNIQUE (invite_id, reported_id)
   );
 
+  -- 口令打卡举报：同一场邀约中，同一举报人对同一被举报人只能举报一次
+  CREATE TABLE IF NOT EXISTS code_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invite_id INTEGER NOT NULL REFERENCES invites(id),
+    reporter_id INTEGER NOT NULL REFERENCES users(id),
+    reported_id INTEGER NOT NULL REFERENCES users(id),
+    reason TEXT NOT NULL DEFAULT '未按要求完成口令打卡',
+    created_at TEXT NOT NULL,
+    UNIQUE (invite_id, reporter_id, reported_id)
+  );
+
   CREATE INDEX IF NOT EXISTS idx_invites_status_time ON invites(status, scheduled_at);
   CREATE INDEX IF NOT EXISTS idx_participants_invite ON participants(invite_id, status);
   CREATE INDEX IF NOT EXISTS idx_participants_user ON participants(user_id, status);
@@ -90,5 +105,15 @@ function ensureColumn(table, column, definition) {
 }
 ensureColumn('users', 'weekly_restore_at', 'TEXT')
 ensureColumn('invites', 'reward_settled', 'INTEGER NOT NULL DEFAULT 0')
+ensureColumn('invites', 'creator_code', 'INTEGER')
+ensureColumn('participants', 'pass_code', 'INTEGER')
+ensureColumn('participants', 'checked_in', 'INTEGER NOT NULL DEFAULT 0')
+ensureColumn('participants', 'checkin_at', 'TEXT')
+
+// 历史邀约没有口令机制，统一视为已打卡，避免旧数据无法结算奖励
+db.exec(`
+  UPDATE participants SET checked_in = 1
+  WHERE checked_in = 0 AND invite_id IN (SELECT id FROM invites WHERE creator_code IS NULL)
+`)
 
 export default db

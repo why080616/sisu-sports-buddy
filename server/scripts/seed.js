@@ -27,12 +27,12 @@ const seed = db.transaction(() => {
   const userIds = users.map((row) => Number(insertUser.run(row[0], passwordHash, row[1], row[2], JSON.stringify(row[3]), row[4], row[5], now).lastInsertRowid))
 
   const insertInvite = db.prepare(`
-    INSERT INTO invites (creator_id, sport, location, scheduled_at, total_slots, note, status, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 'recruiting', ?)
+    INSERT INTO invites (creator_id, sport, location, scheduled_at, total_slots, note, status, creator_code, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 'recruiting', ?, ?)
   `)
   const insertParticipant = db.prepare(`
-    INSERT INTO participants (invite_id, user_id, role, joined_at, status)
-    VALUES (?, ?, ?, ?, 'active')
+    INSERT INTO participants (invite_id, user_id, role, joined_at, status, pass_code, checked_in)
+    VALUES (?, ?, ?, ?, 'active', ?, ?)
   `)
 
   const invites = [
@@ -42,18 +42,24 @@ const seed = db.transaction(() => {
     [userIds[3], '乒乓球场', isoAfter(50), 5, '娱乐局，欢迎新手。'],
     [userIds[0], '排球场', isoAfter(-2), 4, '历史邀约示例，可用于体验失约举报。']
   ]
-  const inviteIds = invites.map((row) => Number(insertInvite.run(
-    row[0], LOCATION_SPORT_MAP[row[1]], row[1], row[2], row[3], row[4], now
+  const creatorCodes = [12, 34, 56, 78, 90]
+  const inviteIds = invites.map((row, index) => Number(insertInvite.run(
+    row[0], LOCATION_SPORT_MAP[row[1]], row[1], row[2], row[3], row[4], creatorCodes[index], now
   ).lastInsertRowid))
 
+  // 发布者自身也作为参与用户，方便演示打卡
+  invites.forEach((row, index) => {
+    insertParticipant.run(inviteIds[index], row[0], 'creator', isoAfter(-11), null, 0)
+  })
+
   const relationships = [
-    [0, 1], [0, 2], [0, 3],
-    [1, 0], [1, 3],
-    [2, 0],
-    [4, 1], [4, 2], [4, 3]
+    [0, 1, 21], [0, 2, 22], [0, 3, 23],
+    [1, 0, 41], [1, 3, 42],
+    [2, 0, 61],
+    [4, 1, 81], [4, 2, 82], [4, 3, 83]
   ]
-  for (const [inviteIndex, userIndex] of relationships) {
-    insertParticipant.run(inviteIds[inviteIndex], userIds[userIndex], 'member', isoAfter(-10))
+  for (const [inviteIndex, userIndex, code] of relationships) {
+    insertParticipant.run(inviteIds[inviteIndex], userIds[userIndex], 'member', isoAfter(-10), code, 0)
   }
 })
 

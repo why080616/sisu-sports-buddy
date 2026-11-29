@@ -5,7 +5,6 @@ import { ElMessage } from 'element-plus'
 import api from '../api/request'
 import { useUserStore } from '../store/user'
 import { COLLEGES, LOCATIONS } from '../utils/constants'
-import SisuMascot from '../components/SisuMascot.vue'
 import SisuBuilding from '../components/SisuBuilding.vue'
 
 const route = useRoute()
@@ -83,14 +82,13 @@ async function submitRegister() {
   <div class="auth-page">
     <div class="auth-intro">
       <div class="intro-art" aria-hidden="true">
-        <div class="intro-building"><SisuBuilding :width="300" /></div>
-        <div class="intro-mascot"><SisuMascot :size="132" /></div>
+        <div class="intro-building"><SisuBuilding :width="360" :light="false" /></div>
       </div>
       <span class="eyebrow">SISU SPORTS BUDDY</span>
       <h1>在松江，找到一起运动的人</h1>
       <p>用学号完成校内身份认证，发布或加入邀约。信誉分贯穿每一次约定，让约球更靠谱。</p>
       <ul class="intro-list">
-        <li>初始信誉分 100，全平台公开可见</li>
+        <li>初始信誉分 100，上限 100，全平台公开可见</li>
         <li>信誉分 ≥ 90 可发布邀约，≥ 85 可报名加入</li>
         <li>完成邀约与每周日都能恢复信誉分</li>
       </ul>
@@ -130,7 +128,7 @@ async function submitRegister() {
                 <el-option v-for="item in COLLEGES" :key="item" :label="item" :value="item" />
               </el-select>
             </el-form-item>
-            <el-form-item label="喜好运动类型（可多选）" prop="sports">
+            <el-form-item label="常用场地 / 喜好运动（可多选）" prop="sports">
               <el-select v-model="registerForm.sports" multiple collapse-tags collapse-tags-tooltip placeholder="选择你常去的运动场地 / 项目" class="full-width">
                 <el-option v-for="item in LOCATIONS" :key="item" :label="item" :value="item" />
               </el-select>
@@ -174,16 +172,15 @@ async function submitRegister() {
   align-self: flex-end;
 }
 
-.intro-mascot {
+.intro-art::after {
+  content: '';
   position: absolute;
-  right: 18%;
-  bottom: -10px;
-  animation: mascot-bob 3.6s ease-in-out infinite;
-}
-
-@keyframes mascot-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  left: 50%;
+  bottom: 0;
+  width: 320px;
+  height: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, rgba(0, 91, 172, 0.35), transparent);
 }
 
 .eyebrow {

@@ -25,6 +25,14 @@ function toText(value) {
   return typeof value === 'string' ? value.trim() : ''
 }
 
+// 口令统一为 0-99 的整数
+function parseCode(value, label) {
+  if (value === '' || value === null || value === undefined) fail(400, `请输入${label}（0-99）`)
+  const code = Number(value)
+  if (!Number.isInteger(code) || code < 0 || code > 99) fail(400, `${label}需为 0-99 的整数`)
+  return code
+}
+
 function parseDayBoundary(value, isEnd) {
   if (!value) return null
   const time = isEnd ? '23:59:59.999' : '00:00:00.000'
@@ -107,6 +115,7 @@ router.post('/', requireAuth, asyncHandler(async (req, res) => {
   const scheduledAt = toText(body.scheduledAt)
   const note = toText(body.note)
   const totalSlots = Number(body.totalSlots)
+  const creatorCode = parseCode(body.creatorCode, '发布者口令')
 
   if (!SPORT_LOCATIONS.includes(location)) fail(400, '请选择有效的约定地点')
   if (!scheduledAt || Number.isNaN(new Date(scheduledAt).getTime())) fail(400, '请选择有效的约定时间')
@@ -119,8 +128,8 @@ router.post('/', requireAuth, asyncHandler(async (req, res) => {
   const now = new Date().toISOString()
   const create = db.transaction(() => {
     const result = db.prepare(`
-      INSERT INTO invites (creator_id, sport, location, scheduled_at, total_slots, note, status, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'recruiting', ?)
+      INSERT INTO invites (creator_id, sport, location, scheduled_at, total_slots, note, status, creator_code, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'recruiting', ?, ?)
     `).run(
       req.user.id,
       LOCATION_SPORT_MAP[location],
@@ -128,6 +137,7 @@ router.post('/', requireAuth, asyncHandler(async (req, res) => {
       new Date(scheduledAt).toISOString(),
       totalSlots,
       note || null,
+      creatorCode,
       now
     )
     const inviteId = Number(result.lastInsertRowid)
@@ -155,6 +165,7 @@ router.post('/:id/join', requireAuth, asyncHandler(async (req, res) => {
   if (req.user.reputation < JOIN_THRESHOLD) {
     fail(403, `信誉分需达到 ${JOIN_THRESHOLD} 分才能报名邀约，当前 ${req.user.reputation} 分`)
   }
+  const passCode = parseCode(req.body?.passCode, '我的口令')
 
   const join = db.transaction(() => {
     const invite = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id)
@@ -168,21 +179,72 @@ router.post('/:id/join', requireAuth, asyncHandler(async (req, res) => {
     if (participant?.status === 'active') fail(400, '你已经报名该邀约')
     if (getActiveCount(invite.id) >= invite.total_slots) fail(400, '该邀约已满员')
 
+    // 旧邀约没有发布者口令，报名者直接视为已打卡，避免无法完成
+    const legacy = invite.creator_code === null
     if (participant?.status === 'quit') {
       db.prepare(`
-        UPDATE participants SET status = 'active', joined_at = ?, quit_at = NULL WHERE id = ?
-      `).run(new Date().toISOString(), participant.id)
+        UPDATE participants
+        SET status = 'active', joined_at = ?, quit_at = NULL, pass_code = ?, checked_in = ?, checkin_at = NULL
+        WHERE id = ?
+      `).run(new Date().toISOString(), passCode, legacy ? 1 : 0, participant.id)
     } else {
       db.prepare(`
-        INSERT INTO participants (invite_id, user_id, role, joined_at, status)
-        VALUES (?, ?, 'member', ?, 'active')
-      `).run(invite.id, req.user.id, new Date().toISOString())
+        INSERT INTO participants (invite_id, user_id, role, joined_at, status, pass_code, checked_in)
+        VALUES (?, ?, 'member', ?, 'active', ?, ?)
+      `).run(invite.id, req.user.id, new Date().toISOString(), passCode, legacy ? 1 : 0)
     }
     return invite
   })
 
   const invite = join()
   return sendSuccess(res, serializeInvite(invite, req.user.id, { withParticipants: true }), '报名成功')
+}))
+
+// 补充设置报名口令（仅历史数据中未设置口令的报名者可用，已设置不可修改）
+router.post('/:id/passcode', requireAuth, asyncHandler(async (req, res) => {
+  const passCode = parseCode(req.body?.passCode, '我的口令')
+  const result = db.transaction(() => {
+    const participant = db.prepare('SELECT * FROM participants WHERE invite_id = ? AND user_id = ?')
+      .get(req.params.id, req.user.id)
+    if (!participant || participant.status !== 'active') fail(403, '你当前未参与该邀约')
+    if (participant.role === 'creator') fail(400, '发布者口令在创建邀约时设置，不可修改')
+    if (participant.pass_code !== null) fail(400, '口令已设置，为保证公平不可修改')
+    db.prepare('UPDATE participants SET pass_code = ? WHERE id = ?').run(passCode, participant.id)
+    return passCode
+  })()
+  return sendSuccess(res, { passCode: result }, '口令设置成功，仅你可见')
+}))
+
+// 到时口令打卡：报名者输入发布者口令；发布者输入任一报名者口令
+router.post('/:id/checkin', requireAuth, asyncHandler(async (req, res) => {
+  const code = parseCode(req.body?.code, '打卡口令')
+  const result = db.transaction(() => {
+    const invite = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id)
+    if (!invite) fail(404, '邀约不存在')
+    if (invite.status === 'cancelled') fail(400, '已取消的邀约无需打卡')
+    if (new Date(invite.scheduled_at).getTime() > Date.now()) fail(400, '约定时间到达后才可进行口令打卡')
+
+    const participant = db.prepare('SELECT * FROM participants WHERE invite_id = ? AND user_id = ?')
+      .get(invite.id, req.user.id)
+    if (!participant || participant.status !== 'active') fail(403, '你不是该邀约的参与用户')
+    if (participant.checked_in) return { already: true }
+
+    let valid = false
+    if (participant.role === 'creator') {
+      valid = Boolean(db.prepare(`
+        SELECT 1 FROM participants
+        WHERE invite_id = ? AND status = 'active' AND role = 'member' AND pass_code = ? LIMIT 1
+      `).get(invite.id, code))
+    } else {
+      valid = invite.creator_code === code
+    }
+    if (!valid) fail(400, '口令错误，请线下确认后再试；未完成打卡可被同约者举报')
+
+    db.prepare('UPDATE participants SET checked_in = 1, checkin_at = ? WHERE id = ?')
+      .run(new Date().toISOString(), participant.id)
+    return { already: false }
+  })()
+  return sendSuccess(res, result, result.already ? '你已完成口令打卡' : '口令打卡成功')
 }))
 
 // 已报名用户主动放弃
@@ -247,7 +309,7 @@ router.post('/:id/cancel', requireAuth, asyncHandler(async (req, res) => {
   return sendSuccess(res, result, result.penalty ? `邀约已取消，扣除 ${result.penalty} 点信誉分` : '邀约已取消，未扣除信誉分')
 }))
 
-// 失约举报：仅邀约结束后，同邀约参与者之间可发起
+// 口令打卡举报：约定时间后，同邀约参与者可举报未完成口令打卡（未输入或输错）者
 router.post('/:id/report', requireAuth, asyncHandler(async (req, res) => {
   const reportedId = Number(req.body?.reportedId)
   if (!Number.isInteger(reportedId)) fail(400, '请选择被举报用户')
@@ -256,32 +318,31 @@ router.post('/:id/report', requireAuth, asyncHandler(async (req, res) => {
     const invite = db.prepare('SELECT * FROM invites WHERE id = ?').get(req.params.id)
     if (!invite) fail(404, '邀约不存在')
     if (invite.status === 'cancelled') fail(400, '已取消的邀约不可举报')
-    if (new Date(invite.scheduled_at).getTime() > Date.now()) fail(400, '邀约结束后才可发起失约举报')
+    if (new Date(invite.scheduled_at).getTime() > Date.now()) fail(400, '约定时间到达后才可发起举报')
     if (reportedId === req.user.id) fail(400, '不能举报自己')
 
     const all = getInviteParticipants(invite.id)
     const reporter = all.find((item) => item.user_id === req.user.id && item.status === 'active')
     const target = all.find((item) => item.user_id === reportedId && item.status === 'active')
-    if (!reporter) fail(403, '只有实际参与者可以发起举报')
+    if (!reporter) fail(403, '只有实际参与该邀约的用户可以举报')
     if (!target) fail(400, '被举报用户未参与或已放弃该邀约')
+    if (target.checked_in) fail(400, '该用户已完成口令打卡，不可举报')
 
-    const reportedBefore = db.prepare('SELECT id FROM reports WHERE invite_id = ? AND reporter_id = ?')
-      .get(invite.id, req.user.id)
-    if (reportedBefore) fail(400, '同一场邀约中你只能发起一次举报')
-    const targetReported = db.prepare('SELECT id FROM reports WHERE invite_id = ? AND reported_id = ?')
-      .get(invite.id, reportedId)
-    if (targetReported) fail(400, '该用户在本场邀约中已被举报')
+    const reportedBefore = db.prepare(`
+      SELECT id FROM code_reports WHERE invite_id = ? AND reporter_id = ? AND reported_id = ?
+    `).get(invite.id, req.user.id, reportedId)
+    if (reportedBefore) fail(400, '你已经举报过该用户')
 
     const now = new Date().toISOString()
     db.prepare(`
-      INSERT INTO reports (invite_id, reporter_id, reported_id, reason, created_at)
-      VALUES (?, ?, ?, '失约举报', ?)
+      INSERT INTO code_reports (invite_id, reporter_id, reported_id, reason, created_at)
+      VALUES (?, ?, ?, '未输入口令或口令错误，未完成打卡', ?)
     `).run(invite.id, req.user.id, reportedId, now)
 
     const reputation = changeReputation(
       reportedId,
       -REPORT_PENALTY,
-      `邀约 #${invite.id} 被失约举报`,
+      `邀约 #${invite.id} 未完成口令打卡被举报`,
       invite.id,
       now
     )

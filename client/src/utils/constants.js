@@ -60,5 +60,6 @@ export const CREDIT_RULES = [
   { condition: '约定时间前 5-12 小时放弃', delta: -3, type: 'warning' },
   { condition: '约定时间前 1-5 小时放弃', delta: -5, type: 'warning' },
   { condition: '约定时间前 1 小时内或超时放弃', delta: -7, type: 'danger' },
-  { condition: '被同场参与者失约举报', delta: -10, type: 'danger' }
+  { condition: '未完成口令打卡被举报', delta: -10, type: 'danger' },
+  { condition: '信誉分上限（加分超过 100 部分不计）', delta: 0, type: 'info' }
 ]
