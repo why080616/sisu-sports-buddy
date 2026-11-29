@@ -2,6 +2,7 @@
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useUserStore } from './store/user'
+import SisuBuilding from './components/SisuBuilding.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -53,6 +54,7 @@ function handleLogout() {
     </main>
 
     <footer class="site-footer">
+      <div class="footer-building" aria-hidden="true"><SisuBuilding :width="300" /></div>
       <div class="footer-inner">
         <span>SISU Sports Buddy · 上海外国语大学松江校区</span>
         <span class="footer-note">文明约球，诚信履约，共同维护校园运动社区</span>
@@ -168,16 +170,28 @@ function handleLogout() {
 }
 
 .site-footer {
+  position: relative;
   border-top: 1px solid var(--border-color);
-  background: #fff;
+  background: linear-gradient(180deg, #f4f9ff 0%, #eaf3fd 100%);
   color: var(--text-muted);
   font-size: 13px;
+  overflow: hidden;
+}
+
+.footer-building {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  opacity: 0.16;
+  pointer-events: none;
 }
 
 .footer-inner {
+  position: relative;
   width: min(1180px, calc(100% - 32px));
   margin: 0 auto;
-  min-height: 64px;
+  min-height: 78px;
   display: flex;
   align-items: center;
   justify-content: space-between;
