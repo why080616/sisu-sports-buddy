@@ -5,6 +5,8 @@ import { ElMessage } from 'element-plus'
 import api from '../api/request'
 import { useUserStore } from '../store/user'
 import { COLLEGES, LOCATIONS } from '../utils/constants'
+import SisuMascot from '../components/SisuMascot.vue'
+import SisuBuilding from '../components/SisuBuilding.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -80,13 +82,17 @@ async function submitRegister() {
 <template>
   <div class="auth-page">
     <div class="auth-intro">
+      <div class="intro-art" aria-hidden="true">
+        <div class="intro-building"><SisuBuilding :width="300" /></div>
+        <div class="intro-mascot"><SisuMascot :size="132" /></div>
+      </div>
       <span class="eyebrow">SISU SPORTS BUDDY</span>
       <h1>在松江，找到一起运动的人</h1>
       <p>用学号完成校内身份认证，发布或加入邀约。信誉分贯穿每一次约定，让约球更靠谱。</p>
       <ul class="intro-list">
         <li>初始信誉分 100，全平台公开可见</li>
         <li>信誉分 ≥ 90 可发布邀约，≥ 85 可报名加入</li>
-        <li>所有扣分自动生成明细，个人中心可追溯</li>
+        <li>完成邀约与每周日都能恢复信誉分</li>
       </ul>
     </div>
 
@@ -152,6 +158,32 @@ async function submitRegister() {
   grid-template-columns: 1fr 460px;
   gap: 64px;
   align-items: center;
+}
+
+.intro-art {
+  position: relative;
+  height: 150px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.intro-building {
+  opacity: 0.9;
+  align-self: flex-end;
+}
+
+.intro-mascot {
+  position: absolute;
+  right: 18%;
+  bottom: -10px;
+  animation: mascot-bob 3.6s ease-in-out infinite;
+}
+
+@keyframes mascot-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
 }
 
 .eyebrow {
