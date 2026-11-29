@@ -53,6 +53,9 @@ export const PUBLISH_THRESHOLD = 90
 export const JOIN_THRESHOLD = 85
 
 export const CREDIT_RULES = [
+  { condition: '邀约成功完成 · 发布者', delta: 2, type: 'reward' },
+  { condition: '邀约成功完成 · 参与者', delta: 1, type: 'reward' },
+  { condition: '每周日信誉分恢复', delta: 3, type: 'reward' },
   { condition: '约定时间前 12 小时及以上放弃', delta: 0, type: 'info' },
   { condition: '约定时间前 5-12 小时放弃', delta: -3, type: 'warning' },
   { condition: '约定时间前 1-5 小时放弃', delta: -5, type: 'warning' },
