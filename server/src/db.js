@@ -45,6 +45,14 @@ db.exec(`
     UNIQUE (invite_id, user_id)
   );
 
+  -- 会话令牌表：token 直接入库校验，避免 JWT 密钥在部署环境不一致导致登录失效
+  CREATE TABLE IF NOT EXISTS sessions (
+    token TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL,
+    expires_at TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS credit_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id),
