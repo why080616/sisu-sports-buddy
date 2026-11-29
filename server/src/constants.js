@@ -37,3 +37,8 @@ export const PUBLISH_THRESHOLD = 90
 export const JOIN_THRESHOLD = 85
 
 export const REPORT_PENALTY = 10
+
+// 信誉分恢复奖励
+export const COMPLETE_CREATOR_REWARD = 2   // 发布的邀约成功完成，发布者 +2
+export const COMPLETE_MEMBER_REWARD = 1    // 参与的邀约成功完成，参与者 +1
+export const WEEKLY_RESTORE_REWARD = 3     // 每周日恢复 +3
