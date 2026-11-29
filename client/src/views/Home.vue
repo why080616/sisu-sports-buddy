@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import api from '../api/request'
 import { useUserStore } from '../store/user'
 import InviteCard from '../components/InviteCard.vue'
+import SisuMascot from '../components/SisuMascot.vue'
+import SisuBuilding from '../components/SisuBuilding.vue'
 import { CREDIT_RULES, LOCATIONS } from '../utils/constants'
 
 const router = useRouter()
@@ -54,11 +56,12 @@ onMounted(load)
           </div>
         </div>
         <div class="hero-art" aria-hidden="true">
-          <div class="court">
-            <div class="court-line"></div>
-            <div class="ball ball-one"></div>
-            <div class="ball ball-two"></div>
-            <div class="ball ball-three"></div>
+          <div class="art-glow"></div>
+          <div class="building-wrap">
+            <SisuBuilding :width="430" />
+          </div>
+          <div class="mascot-wrap">
+            <SisuMascot :size="180" />
           </div>
           <div class="floating-card card-one">足球 · 今晚 18:30<br><strong>还差 2 人</strong></div>
           <div class="floating-card card-two">羽毛球 · 明天 09:00<br><strong>信誉 100</strong></div>
@@ -125,12 +128,22 @@ onMounted(load)
               <el-table-column prop="condition" label="情形" />
               <el-table-column label="信誉分" width="90" align="center">
                 <template #default="{ row }">
-                  <span :class="row.delta === 0 ? 'no-deduct' : 'deduct'">{{ row.delta > 0 ? `+${row.delta}` : row.delta }}</span>
+                  <span :class="row.delta > 0 ? 'reward' : (row.delta === 0 ? 'no-deduct' : 'deduct')">{{ row.delta > 0 ? `+${row.delta}` : row.delta }}</span>
                 </template>
               </el-table-column>
             </el-table>
           </div>
         </div>
+      </section>
+
+      <section class="campus-band">
+        <div class="campus-building"><SisuBuilding :width="360" /></div>
+        <div class="campus-copy">
+          <span class="campus-eyebrow">SISU · 上外松江</span>
+          <h3>在图文信息中心旁，约一场球</h3>
+          <p>从绿茵足球场到室内羽毛球场，西索陪你在上外的每个运动瞬间。诚信履约，让每一次相约都不落空。</p>
+        </div>
+        <div class="campus-mascot"><SisuMascot :size="128" /></div>
       </section>
     </div>
   </div>
@@ -205,39 +218,40 @@ onMounted(load)
 
 .hero-art {
   position: relative;
-  height: 300px;
+  height: 320px;
 }
 
-.court {
-  position: absolute;
-  inset: 20px 10px 10px 30px;
-  border: 3px solid rgba(255, 255, 255, 0.35);
-  border-radius: 18px;
-  transform: perspective(700px) rotateX(20deg) rotateZ(-8deg);
-  background: rgba(255, 255, 255, 0.06);
-}
-
-.court-line {
+.art-glow {
   position: absolute;
   left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.ball {
-  position: absolute;
-  width: 38px;
-  height: 38px;
+  top: 52%;
+  width: 380px;
+  height: 380px;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(142, 230, 255, 0.32) 0%, rgba(142, 230, 255, 0) 68%);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
 }
 
-.ball-one { left: 22%; top: 26%; }
-.ball-two { left: 64%; top: 42%; background: #ffd166; }
-.ball-three { left: 42%; top: 70%; background: #8ee6ff; }
+.building-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  opacity: 0.92;
+}
+
+.mascot-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  transform: translateX(-50%);
+  animation: mascot-float 3.6s ease-in-out infinite;
+}
+
+@keyframes mascot-float {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-10px); }
+}
 
 .floating-card {
   position: absolute;
@@ -248,14 +262,15 @@ onMounted(load)
   font-size: 12px;
   line-height: 1.6;
   box-shadow: 0 12px 30px rgba(0, 31, 73, 0.22);
+  z-index: 2;
 }
 
 .floating-card strong {
   color: var(--sisu-blue);
 }
 
-.card-one { right: 0; top: 30px; }
-.card-two { left: 0; bottom: 24px; }
+.card-one { right: 0; top: 20px; }
+.card-two { left: 0; bottom: 30px; }
 
 .recommend-section,
 .rules-section {
@@ -327,6 +342,54 @@ onMounted(load)
   color: var(--success);
 }
 
+.reward {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.campus-band {
+  position: relative;
+  margin-top: 44px;
+  padding: 26px 30px;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #00478f 0%, var(--sisu-blue) 55%, #0b86d4 100%);
+  color: #fff;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 24px;
+  overflow: hidden;
+}
+
+.campus-building {
+  opacity: 0.85;
+}
+
+.campus-eyebrow {
+  font-size: 12px;
+  letter-spacing: 2px;
+  color: #8ee6ff;
+  font-weight: 700;
+}
+
+.campus-copy h3 {
+  margin: 8px 0;
+  font-size: 22px;
+}
+
+.campus-copy p {
+  margin: 0;
+  max-width: 520px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.campus-mascot {
+  display: flex;
+  align-items: flex-end;
+}
+
 @media (max-width: 900px) {
   .hero-inner {
     grid-template-columns: 1fr;
@@ -343,6 +406,26 @@ onMounted(load)
 
   .rules-grid {
     grid-template-columns: 1fr;
+  }
+
+  .campus-band {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+    gap: 12px;
+    padding: 24px 18px;
+  }
+
+  .campus-building {
+    display: none;
+  }
+
+  .campus-copy h3 {
+    font-size: 19px;
+  }
+
+  .campus-mascot {
+    order: -1;
   }
 }
 </style>
