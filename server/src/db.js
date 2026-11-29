@@ -19,6 +19,7 @@ db.exec(`
     nickname TEXT,
     contact TEXT,
     reputation INTEGER NOT NULL DEFAULT 100,
+    weekly_restore_at TEXT,
     created_at TEXT NOT NULL
   );
 
@@ -31,6 +32,7 @@ db.exec(`
     total_slots INTEGER NOT NULL CHECK (total_slots >= 2),
     note TEXT,
     status TEXT NOT NULL DEFAULT 'recruiting',
+    reward_settled INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   );
 
@@ -78,5 +80,15 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_participants_user ON participants(user_id, status);
   CREATE INDEX IF NOT EXISTS idx_credit_logs_user ON credit_logs(user_id, created_at);
 `)
+
+// 幂等迁移：为旧版本数据库补充新增字段（CREATE TABLE IF NOT EXISTS 不会修改已存在的表）
+function ensureColumn(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all()
+  if (!columns.some((item) => item.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+  }
+}
+ensureColumn('users', 'weekly_restore_at', 'TEXT')
+ensureColumn('invites', 'reward_settled', 'INTEGER NOT NULL DEFAULT 0')
 
 export default db
