@@ -1,3 +1,9 @@
+> **交作业请看这里**：老师要求的是纯前端作品，交付版本在 [`frontend-only/`](frontend-only/) 目录（Vue 3 + localStorage，无后端、无数据库）。
+> 在线体验：https://sisu-sports-buddy.app.workbuddy.host/?sharecode=ZP74GVTGTJ
+> 下方是保留的早期全栈版说明，供对照参考。
+
+---
+
 # SISU Sports Buddy
 
 上外松江校区体育搭子匹配平台。面向上海外国语大学松江校区在校学生，提供校内运动邀约发布、筛选查找、智能推荐与履约信誉分约束能力。
